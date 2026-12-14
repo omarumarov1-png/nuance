@@ -9,7 +9,12 @@ function buildQueue(cards) {
   const st = getState(); const s = st.settings;
   const due = dueIds().slice(0, 120).map((id) => ({ id, isNew: false }));
   const room = Math.max(0, s.newPerDay - newToday());
-  const fresh = cards.filter((c) => !st.cards[c.id] && s.levels[c.l] && s.kinds[c.k]).slice(0, room).map((c) => ({ id: c.id, isNew: true }));
+  // interleave sections (verb, adjective, phrasal verb, idiom…) so each day is varied; C1 before C2
+  const rank = {}; const seenIn = {};
+  cards.forEach((c) => { const g = c.l + c.f; seenIn[g] = (seenIn[g] || 0) + 1; rank[c.id] = seenIn[g]; });
+  const fresh = cards.filter((c) => !st.cards[c.id] && s.levels[c.l] && s.kinds[c.k])
+    .sort((a, b) => a.l.localeCompare(b.l) || rank[a.id] - rank[b.id] || a.f.localeCompare(b.f))
+    .slice(0, room).map((c) => ({ id: c.id, isNew: true }));
   const q = []; let f = 0;
   due.forEach((d, i) => { q.push(d); if (i % 3 === 2 && f < fresh.length) q.push(fresh[f++]); });
   while (f < fresh.length) q.push(fresh[f++]);
@@ -71,16 +76,16 @@ function Drill({ c, all, onDone }) {
   };
   const choose = (i) => { if (res) return; setPicked(i); finish(i === ex.ans ? "ok" : "no"); };
   const submit = (e) => { e.preventDefault(); if (res) return onDone(grade); if (!val.trim()) return; finish(check(val, ex.want)); };
-  const title = { meaning: "Which word fits?", sense: "Which meaning is used here?", cloze: "Type the missing word", listen: "Listen and type the missing word" }[ex.kind];
+  const title = { meaning: "Which word fits?", reverse: "What does it mean here?", sense: "Which meaning is used here?", cloze: "Type the missing word", listen: "Listen and type the missing word" }[ex.kind];
   return (
     <div className="drill">
       <p className="kicker">{title}</p>
-      {ex.kind === "sense" && <div className="qcard"><p className="qhead">{c.h} <Speak small text={c.h} /></p><p className="qsent"><Sentence text={ex.sentence} /></p></div>}
+      {(ex.kind === "sense" || ex.kind === "reverse") && <div className="qcard"><p className="qhead">{c.h} <Speak small text={c.h} /></p><p className="qsent"><Sentence text={ex.sentence} /></p></div>}
       {ex.kind === "meaning" && <div className="qcard"><p className="qdef">{ex.prompt}</p><p className="qsent"><Sentence text={ex.sentence} /></p></div>}
       {(ex.kind === "cloze" || ex.kind === "listen") && <div className="qcard">
         {ex.kind === "cloze" ? <p className="qdef">{ex.prompt}</p> : <p className="qdef"><Speak text={ex.full} label="Play the sentence again" /> <span className="muted">tap to replay</span></p>}
         <p className="qsent"><Sentence text={ex.full} gapText={res ? ex.want : hint ? ex.hint : "_____"} /></p></div>}
-      {ex.opts && <div className={"opts" + (ex.kind === "sense" ? " long" : "")}>{ex.opts.map((o, i) => {
+      {ex.opts && <div className={"opts" + (ex.kind === "sense" || ex.kind === "reverse" ? " long" : "")}>{ex.opts.map((o, i) => {
         const cls = res ? (i === ex.ans ? " right" : i === picked ? " wrong" : " dim") : "";
         return <button key={i} className={"opt" + cls} onClick={() => choose(i)}>{o}</button>; })}</div>}
       {ex.want && <form className="typebox" onSubmit={submit}>
