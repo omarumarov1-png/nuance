@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import Study from "./screens/Study";
+import Offline from "./Offline";
 import WordCard, { KIND } from "./WordCard";
 import { dueIds, exportProgress, importProgress, newToday, resetAll, setSetting, streak, strength, useStore } from "./store";
 
@@ -102,6 +103,7 @@ function Settings() {
   return (
     <div className="page settings">
       <h1 className="ptitle">Settings</h1>
+      <Offline />
       <section className="card">
         {seg("newPerDay", [[5, "5"], [10, "10"], [15, "15"], [20, "20"], [30, "30"]], "New items a day")}
         {seg("accent", [["en-GB", "British"], ["en-US", "American"]], "Voice")}
